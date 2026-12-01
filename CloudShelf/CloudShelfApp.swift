@@ -3,10 +3,11 @@ import FirebaseCore
 
 @main
 struct CloudShelfApp: App {
-    @StateObject private var auth = AuthService()
+    @StateObject private var auth: AuthService
 
     init() {
         FirebaseApp.configure()
+        _auth = StateObject(wrappedValue: AuthService())
     }
 
     var body: some Scene {

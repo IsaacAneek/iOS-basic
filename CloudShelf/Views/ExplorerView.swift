@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -26,7 +27,8 @@ struct ExplorerView: View {
     @State private var newFolderName = ""
     @State private var renameTarget: ShelfItem?
     @State private var renameText = ""
-    @State private var showImporter = false
+    @State private var showPhotoPicker = false
+    @State private var selectedPhoto: PhotosPickerItem?
     @State private var textSession: TextEditSession?
     @State private var previewItem: PreviewItem?
 
@@ -89,8 +91,8 @@ struct ExplorerView: View {
                     Button("New Text File", systemImage: "doc.badge.plus") {
                         textSession = TextEditSession(item: nil, name: "", content: "")
                     }
-                    Button("Upload File", systemImage: "arrow.up.doc") {
-                        showImporter = true
+                    Button("Upload Photo", systemImage: "photo.badge.plus") {
+                        showPhotoPicker = true
                     }
                 } label: {
                     Image(systemName: "plus")
@@ -127,13 +129,17 @@ struct ExplorerView: View {
             }
             Button("Cancel", role: .cancel) { renameTarget = nil }
         }
-        .fileImporter(
-            isPresented: $showImporter,
-            allowedContentTypes: [.plainText, .png, .jpeg],
-            allowsMultipleSelection: false
-        ) { result in
-            guard case .success(let urls) = result, let url = urls.first else { return }
-            Task { await importFile(from: url) }
+        .photosPicker(
+            isPresented: $showPhotoPicker,
+            selection: $selectedPhoto,
+            matching: .images
+        )
+        .onChange(of: selectedPhoto) { _, newItem in
+            guard let newItem else { return }
+            Task {
+                await importPhoto(from: newItem)
+                selectedPhoto = nil
+            }
         }
         .sheet(item: $textSession) { session in
             TextEditorView(
@@ -202,14 +208,17 @@ struct ExplorerView: View {
         }
     }
 
-    private func importFile(from url: URL) async {
-        guard url.startAccessingSecurityScopedResource() else { return }
-        defer { url.stopAccessingSecurityScopedResource() }
-        guard let data = try? Data(contentsOf: url) else { return }
-        let ext = url.pathExtension.lowercased()
-        let kind: ItemKind = ext == "txt" ? .text : .image
+    private func importPhoto(from item: PhotosPickerItem) async {
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            service.errorMessage = "Could not load the selected photo."
+            return
+        }
+        let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd_HHmmss"
+        let fileName = "IMG_\(formatter.string(from: Date())).\(ext)"
         haptic()
-        await service.upload(data: data, fileName: url.lastPathComponent, kind: kind, parentId: folderId)
+        await service.upload(data: data, fileName: fileName, kind: .image, parentId: folderId)
     }
 
     private func openItem(_ item: ShelfItem) async {

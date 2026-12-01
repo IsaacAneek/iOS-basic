@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import FirebaseAuth
 
@@ -5,11 +6,13 @@ import FirebaseAuth
 final class AuthService: ObservableObject {
     @Published var user: User?
     @Published var errorMessage: String?
-    private var handle: AuthStateDidChangeListenerHandle?
+    nonisolated(unsafe) private var handle: AuthStateDidChangeListenerHandle?
 
     init() {
         handle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
-            self?.user = user
+            Task { @MainActor in
+                self?.user = user
+            }
         }
     }
 

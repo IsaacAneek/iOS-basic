@@ -11,9 +11,9 @@ struct ShelfItem: Identifiable, Codable, Hashable {
     @DocumentID var id: String?
     var name: String
     var kind: ItemKind
-    var parentId: String?
+    @ExplicitNull var parentId: String?
     var ownerId: String
-    var storagePath: String?
+    var contentBase64: String?
     var updatedAt: Date
 
     var iconName: String {
